@@ -165,10 +165,13 @@ test('T3.7 ok>total 与负数均拒收', () => {
 })
 
 // ---- T4 去重语义（4 例） ----
+// 2026-12-26：原夹具写死 2026-11-23，超过 30 天窗口后全部被有效期校验拒绝；改用相对当前时间。
+const recentAgo = mins => new Date(Date.now() - mins * 60000).toISOString()
+
 test('T4.1 同 device+时间+同 issue 判 duplicate', () => {
   freshDir()
   const d = base()
-  d.generated_at = '2026-11-23T01:00:00.000Z'
+  d.generated_at = recentAgo(10)
   assert.equal(ingest({ body: JSON.stringify(d), issue: 20 }).result, 'ingested')
   assert.equal(ingest({ body: JSON.stringify(d), issue: 20 }).result, 'duplicate')
 })
@@ -176,22 +179,22 @@ test('T4.1 同 device+时间+同 issue 判 duplicate', () => {
 test('T4.2 同 device+时间+异 issue 仍判 duplicate', () => {
   freshDir()
   const d = base()
-  d.generated_at = '2026-11-23T02:00:00.000Z'
+  d.generated_at = recentAgo(9)
   assert.equal(ingest({ body: JSON.stringify(d), issue: 21 }).result, 'ingested')
   assert.equal(ingest({ body: JSON.stringify(d), issue: 22 }).result, 'duplicate')
 })
 
 test('T4.3 同 device 异时间全部入库', () => {
   freshDir()
-  const a = base(); a.generated_at = '2026-11-23T03:00:00.000Z'
-  const b = base(); b.generated_at = '2026-11-23T04:00:00.000Z'
+  const a = base(); a.generated_at = recentAgo(8)
+  const b = base(); b.generated_at = recentAgo(7)
   assert.equal(ingest({ body: JSON.stringify(a), issue: 23 }).result, 'ingested')
   assert.equal(ingest({ body: JSON.stringify(b), issue: 24 }).result, 'ingested')
 })
 
 test('T4.4 异 device 同时间全部入库', () => {
   freshDir()
-  const a = base(); a.generated_at = '2026-11-23T05:00:00.000Z'; a.device.id = 'a1b2c3d4e5f6'
+  const a = base(); a.generated_at = recentAgo(6); a.device.id = 'a1b2c3d4e5f6'
   const b = base(); b.generated_at = a.generated_at; b.device.id = 'b1c2d3e4f5a6'
   assert.equal(ingest({ body: JSON.stringify(a), issue: 25 }).result, 'ingested')
   assert.equal(ingest({ body: JSON.stringify(b), issue: 26 }).result, 'ingested')

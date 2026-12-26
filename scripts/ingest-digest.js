@@ -112,6 +112,8 @@ function validate(d) {
   if (!isInt(d.window_hours, 1, 168)) errs.push('window_hours 非 1~168 整数')
   validateCount(d.probe, 'probe', errs)
   validateCount(d.play, 'play', errs)
+  // App b19 起新增：试听/片段交付单独计数，结构与 probe/play 相同。
+  if (d.preview !== undefined) validateCount(d.preview, 'preview', errs)
   if (d.chain !== undefined) {
     if (!isObj(d.chain)) errs.push('chain 不是对象')
     else {
@@ -123,7 +125,16 @@ function validate(d) {
           else if (!keysOnly(f, ['source', 'code', 'at'])) errs.push('chain.failures 条目含未知字段')
         }
       }
-      if (!keysOnly(d.chain, ['total', 'ok', 'failures'])) errs.push('chain 含未知字段')
+      // App b19 起新增：按采集上下文拆分（user/refresh/preload/unknown），键名上限 20 对齐 App clip。
+      if (d.chain.by_context !== undefined) {
+        if (!isObj(d.chain.by_context)) errs.push('chain.by_context 不是对象')
+        else for (const [ctx, v] of Object.entries(d.chain.by_context)) {
+          if (ctx.length > 20) errs.push('chain.by_context 键过长')
+          if (!isObj(v) || !keysOnly(v, ['total', 'ok']) || !isInt(v.total, 0, 2000) || !isInt(v.ok, 0, 2000)) errs.push(`chain.by_context.${ctx} 非法`)
+          else if (v.ok > v.total) errs.push(`chain.by_context.${ctx}.ok > total`)
+        }
+      }
+      if (!keysOnly(d.chain, ['total', 'ok', 'failures', 'by_context'])) errs.push('chain 含未知字段')
     }
   }
   // LT-03：schema 对 breaker 的每个源项声明了 state(maxLength 20) 与 fail(0~9999)，
@@ -153,7 +164,7 @@ function validate(d) {
     else if (!keysOnly(d.source, ['version'])) errs.push('source 含未知字段')
     else if (d.source.version !== undefined && !isStr(d.source.version, 32)) errs.push('source.version 非法')
   }
-  if (!keysOnly(d, ['schema', 'device', 'app', 'source', 'generated_at', 'window_hours', 'probe', 'play', 'chain', 'breaker', 'recent_events'])) errs.push('顶层含未知字段')
+  if (!keysOnly(d, ['schema', 'device', 'app', 'source', 'generated_at', 'window_hours', 'probe', 'play', 'preview', 'chain', 'breaker', 'recent_events'])) errs.push('顶层含未知字段')
   return errs
 }
 

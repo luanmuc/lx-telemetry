@@ -136,11 +136,11 @@ App 每天最多投一次「音源健康聚合包」→ 开 GitHub Issue → ing
 ## 4. 执行清单
 
 ```bash
-node --test test/ingest.test.js        # 现有 9 条，必须 9/0
+node --test test/ingest.test.js        # 现有 13 条，必须 13/0
 node --test test/ingest-stress.test.js # T1~T4/T6，29 例
 node --test test/ingest-throughput.test.js # T5，1000/10000 行长测
 node --test test/digests-integrity.test.js # T7，证据完整性
-node --test                            # CI 入口：自动发现 4 个 *.test.js，共 41 例
+node --test                            # CI 入口：自动发现 4 个 *.test.js，共 45 例
 ```
 
 **退出标准**：`node --test` rc=0；schema 与实现字段差集为空；README 6 条硬规则逐条有对应断言；无新增自由文本字段。
@@ -151,6 +151,7 @@ node --test                            # CI 入口：自动发现 4 个 *.test.j
 
 | 日期 | 变更 | 实跑证据 |
 |---|---|---|
+| 2026-12-26 | **补齐 App b19+ 摘要字段**：schema 与 `ingest-digest.js` 同步放行顶层 `preview`（试听/片段桶）与 `chain.by_context`（上下文→`{total, ok}`，键 ≤20、`ok ≤ total`）；新增 4 条审计用例（合法扩展字段、preview 非法、by_context 非法、schema 同步），并把 T4 去重夹具的写死日期改为相对当前时间（原 2026-11-23 已超 30 天窗口） | `node --test` **45/0 · 1012ms**；本地回放被拒的 Issues #43/#44/#45，3/3 `ingested`（12-25 1 条 + 12-26 2 条） |
 | 2026-11-23 | **R85b 补齐 T5 并落成 41 例**：新增 `test/ingest-throughput.test.js`；`isDuplicate` 从每次重扫整文件改为按文件 `size+mtimeMs` 缓存唯一键 Set，修掉 O(n²) | `node --test` **41/0 · 862ms**；T5.1 1000 行 **73ms**、T5.2 10000 行 **366ms**（每千行 37ms），落盘 1000/10000 行且逐行 JSON 可解析；CI `node --test` 自动发现 4 个测试文件 |
 | 2026-11-23 | **R85 基线刷新与实跑**：HEAD `d706359`（数据），代码基线 `5cdfe31`；规模更新为 190/155/106/59 行；数据 3 日文件 / 5 条；补压测与完整性套件后总用例 39 | `node --test test/ingest.test.js` **9/0**；`node --test test/ingest.test.js test/ingest-stress.test.js test/digests-integrity.test.js` **39/0 · 336ms**；无坏行 |
 | 2026-11-20 | 首份审计计划建档（8 组 32 维 + 5 条缺口）；基线 `2cdb7f6`；同步新建 `STRESS_PLAN.md` | `node --test test/ingest.test.js` → **5 pass / 0 fail / 118ms**；`digests/2026-11-16.jsonl` 1 条真机数据 |

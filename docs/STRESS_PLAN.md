@@ -40,7 +40,7 @@
 | T6 | 围栏提取 | 5 例（单围栏 / 多围栏 / ```text 围栏 / 围栏前后空行 / 未闭合围栏） | 取到正确 JSON 或明确 `invalid`，不误取 | L2 |
 | T7 | 证据完整性 | 对 `digests/*.jsonl` 全量扫描 | 每行合法 JSON；坏行=0 | L1 |
 
-**总计**：T1 5 + T2 8 + T3 7 + T4 4 + T5 2 + T6 5 + T7 1 = **32 个压测/完整性用例**（加审计 9 例，共 **41 例**）。
+**总计**：T1 5 + T2 8 + T3 7 + T4 4 + T5 2 + T6 5 + T7 1 = **32 个压测/完整性用例**（加审计 13 例，共 **45 例**）。
 
 ---
 
@@ -48,7 +48,7 @@
 
 ```bash
 # 现有基线（必须先绿）
-node --test test/ingest.test.js           # 9/0
+node --test test/ingest.test.js           # 13/0
 
 # 新增压测（test/ingest-stress.test.js，29 例）
 node --test test/ingest-stress.test.js    # T1~T4/T6，29 例
@@ -59,13 +59,13 @@ node --test test/ingest-throughput.test.js
 # 证据扫描
 node --test test/digests-integrity.test.js  # T7：逐行 JSON.parse
 
-# CI 入口（自动发现 4 个 *.test.js，共 41 例）
+# CI 入口（自动发现 4 个 *.test.js，共 45 例）
 node --test
 ```
 
-> 所有用例必须写入 `DIGEST_DIR` 的 `mkdtemp` 临时目录，**不得污染仓库 `digests/`**（现有 9 条用例已用此模式，照抄即可）。
+> 所有用例必须写入 `DIGEST_DIR` 的 `mkdtemp` 临时目录，**不得污染仓库 `digests/`**（现有 13 条用例已用此模式，照抄即可）。
 >
-> **T5 已落成 `test/ingest-throughput.test.js`**：T5.1 / T5.2 分别跑 1000 / 10000 行，断言每千行 <200ms、落盘行数一致、逐行可解析。日常 41 例包含这两个用例；长测在本机/CI 均单独可跑。
+> **T5 已落成 `test/ingest-throughput.test.js`**：T5.1 / T5.2 分别跑 1000 / 10000 行，断言每千行 <200ms、落盘行数一致、逐行可解析。日常 45 例包含这两个用例；长测在本机/CI 均单独可跑。
 
 ---
 
@@ -85,6 +85,7 @@ node --test
 
 | 日期 | 基线 | 现有套件 | 备注 |
 |---|---|---|---|
+| 2026-12-26 | `20a2d80` / 修复工作区 | **45 pass / 0 fail / 1012ms** | 审计 13（新增 preview / chain.by_context 4 例）+ 压测 29 + T5 2 + 完整性 1；T4 去重夹具由写死 2026-11-23 改为相对当前时间，避免 30 天有效期导致测试自坏 |
 | 2026-11-23 | `d706359` / 代码 `5cdfe31` | **41 pass / 0 fail / 862ms** | 审计 9 + 压测 29 + T5 2 + 完整性 1；T5.1 1000 行 **73ms**、T5.2 10000 行 **366ms**（每千行 37ms），落盘 1000/10000 行、逐行可解析；`isDuplicate` 改为文件级 Set 缓存，修掉 O(n²) |
 | 2026-11-23 | `d706359` / 代码 `5cdfe31` | **39 pass / 0 fail / 336ms** | R85 首次实跑：审计 9 + 压测 29 + 完整性 1；T5 当时未落成，不伪报 |
 | 2026-11-20 | `bc1901e` | **9 pass / 0 fail / 120ms** | 基线取证（LT-01~LT-07 修复后）；新增 29 例待落成脚本 |

@@ -104,3 +104,64 @@ test('LT-06：前面有说明性 fence 时取第一个能解析成对象的 JSON
   assert.ok(r.digest, '应能从第二个 fence 取到 JSON：' + (r.error || ''))
   assert.equal(r.digest.device.id, d.device.id)
 })
+
+// ---- 2026-12-26：补齐 App b19+ 已上报字段，修复实测投递被误拒 ----
+
+test('App b19+：preview 与 chain.by_context 合法摘要通过', () => {
+  const d = base()
+  d.source = { version: '10.14.0 provider handler 拆分与文档口径' }
+  d.probe = { total: 0, ok: 0, by_source: {}, by_quality: {} }
+  d.play = { total: 9, ok: 9, by_source: {}, by_quality: {} }
+  d.preview = {
+    total: 2,
+    ok: 1,
+    by_source: { suyinKuwo: { total: 2, ok: 1 } },
+    by_quality: { flac: { total: 2, ok: 1 } },
+  }
+  d.chain = {
+    total: 9,
+    ok: 9,
+    failures: [],
+    by_context: {
+      user: { total: 9, ok: 9 },
+      preload: { total: 2, ok: 1 },
+      unknown: { total: 0, ok: 0 },
+    },
+  }
+  assert.deepEqual(validate(d), [])
+})
+
+test('preview 沿用计数桶白名单，未知字段/非法计数拒收', () => {
+  const extra = base()
+  extra.preview = { total: 1, ok: 1, unexpected: true }
+  assert.ok(validate(extra).some(e => e.includes('preview 含未知字段')))
+
+  const badCount = base()
+  badCount.preview = { total: 1, ok: 2 }
+  assert.ok(validate(badCount).some(e => e.includes('preview.ok > total')))
+
+  const badSub = base()
+  badSub.preview = { total: 1, ok: 1, by_source: { kw: { total: 1, ok: '1' } } }
+  assert.ok(validate(badSub).some(e => e.includes('preview.by_source.kw 非法')))
+})
+
+test('chain.by_context 校验键长/计数/未知字段', () => {
+  const longKey = base()
+  longKey.chain = { total: 1, ok: 1, by_context: { ['x'.repeat(21)]: { total: 1, ok: 1 } } }
+  assert.ok(validate(longKey).some(e => e.includes('chain.by_context 键过长')))
+
+  const extra = base()
+  extra.chain = { total: 1, ok: 1, by_context: { user: { total: 1, ok: 1, extra: true } } }
+  assert.ok(validate(extra).some(e => e.includes('chain.by_context.user 非法')))
+
+  const over = base()
+  over.chain = { total: 1, ok: 1, by_context: { user: { total: 1, ok: 2 } } }
+  assert.ok(validate(over).some(e => e.includes('chain.by_context.user.ok > total')))
+})
+
+test('schema 与校验器同步声明 preview 与 chain.by_context', () => {
+  const schema = require('../schema/digest.schema.json')
+  assert.ok(schema.properties.preview, 'schema 顶层应声明 preview')
+  assert.ok(schema.properties.chain.properties.by_context, 'schema chain 应声明 by_context')
+  assert.equal(schema.properties.chain.properties.by_context.propertyNames.maxLength, 20)
+})

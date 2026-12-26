@@ -44,11 +44,12 @@ App（真机） --POST issue([digest] ...)--> lx-telemetry
 - `device.android`（≤40 字符）与 `breaker` 子结构（`state` ≤20 字符、`fail` 0~9999）现在**脚本与 schema 双向校验**，不再只靠 schema 声明。
 - **音质维度（App b195 起）**：`probe`/`play` 各多一个 `by_quality`（档位 → `{total, ok}`，档位名 ≤12 字符：`128k`/`320k`/`flac`/`flac24bit`/`unknown`），顶层多一个 `source: { version }`（≤32 字符），`recent_events` 每条多一个 `q`（档位，≤12）。三者都是**可选**：缺省的老包照常通过，聚合侧按「无音质信息」处理，不补零、不折算成失败。
 - **为什么必须加 `by_quality`**：只有 `by_source` 时，云端能看出「某源挂了」，看不出「只在 flac 档挂」。128k 通、flac 实返 mp3 这种降档虚标，在源维度是 100% 成功，在档位维度才是 0%——两者混在一起，等于把最该被抓的问题藏起来。
+- **试听与取链上下文（App b19 起）**：顶层可选 `preview`（试听/片段交付桶，结构与 `probe`/`play` 相同：`{total, ok, by_source, by_quality}`）与 `chain.by_context`（采集上下文→`{total, ok}`，键名 ≤20 字符、`ok ≤ total`）。两者均为可选，缺省老包照常通过；2026-12-26 已同步补进 `schema/digest.schema.json` 与 `scripts/ingest-digest.js` 白名单（此前 b19+ 真机摘要会因未知字段被拒收）。
 
 ## 本地验证
 
 ```bash
-node --test                                    # 41 条：审计 9 + 压测 29 + T5 2 + 完整性 1
+node --test                                    # 45 条：审计 13 + 压测 29 + T5 2 + 完整性 1
 node --test test/ingest-throughput.test.js     # T5 长测：1000 / 10000 行，每千行 <200ms
 ISSUE_BODY='{"schema":"lx-health-digest/1",...}' ISSUE_NUMBER=1 node scripts/ingest-digest.js
 ```
